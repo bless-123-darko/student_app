@@ -1,0 +1,14 @@
+/config/app.local.php
+/config/database.local.php
+
+/public/uploads/
+/storage/
+
+/vendor/
+/node_modules/
+
+.env
+.env.*
+
+Thumbs.db
+.DS_Store

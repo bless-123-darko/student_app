@@ -1,0 +1,11 @@
+Options -Indexes
+RewriteEngine On
+RewriteBase /Student%20App/public/
+
+# Block access to hidden files
+RewriteRule ^\.  -  [F]
+
+# Route all requests through index.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php [QSA,L]
