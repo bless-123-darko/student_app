@@ -86,9 +86,15 @@ class ProductController extends Controller
             $this->redirect(Helper::baseUrl('seller/dashboard'));
         }
 
+        $product = isset($_SESSION['product_old']) ? $_SESSION['product_old'] : null;
+        unset($_SESSION['product_old']);
+        if ($product !== null) {
+            $product['images'] = [];
+        }
+
         $this->view('seller.product_form', [
             'title'    => 'Add Product',
-            'product'  => null,
+            'product'  => $product,
             'business' => $business,
             'csrf'     => Helper::generateCsrfToken(),
         ]);
@@ -118,7 +124,14 @@ class ProductController extends Controller
             'title' => 'required|max:255',
             'price' => 'required|numeric',
         ]);
+        if ($data['price'] < 0) {
+            $errors[] = 'Price cannot be negative.';
+        }
+        if ($data['stock'] < 0) {
+            $errors[] = 'Stock cannot be negative.';
+        }
         if ($errors) {
+            $_SESSION['product_old'] = $data;
             $this->setFlash('error', implode('<br>', $errors));
             $this->redirect(Helper::baseUrl('seller/products/create'));
         }
@@ -179,6 +192,18 @@ class ProductController extends Controller
             'category'    => Helper::sanitize($this->post('category', '')),
             'is_active'   => (int) $this->post('is_active', 1),
         ];
+
+        $updateErrors = [];
+        if ($data['price'] < 0) {
+            $updateErrors[] = 'Price cannot be negative.';
+        }
+        if ($data['stock'] < 0) {
+            $updateErrors[] = 'Stock cannot be negative.';
+        }
+        if ($updateErrors) {
+            $this->setFlash('error', implode('<br>', $updateErrors));
+            $this->redirect(Helper::baseUrl('seller/products/' . $product['id'] . '/edit'));
+        }
 
         $existingImages = json_decode($product['images'] ?? '[]', true);
 

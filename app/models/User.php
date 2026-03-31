@@ -31,6 +31,17 @@ class User extends Model
         );
     }
 
+    /** @return array All users with role = seller (for admin messaging). */
+    public function getAllSellers(int $limit = 0, int $offset = 0): array
+    {
+        $sql = "SELECT id, name, email, role, verification_status, created_at
+                FROM users WHERE role = 'seller' ORDER BY name ASC";
+        if ($limit > 0) {
+            $sql .= " LIMIT " . (int) $limit . " OFFSET " . (int) $offset;
+        }
+        return $this->query($sql);
+    }
+
     public function getAllUsers(int $limit = 20, int $offset = 0): array
     {
         return $this->query(

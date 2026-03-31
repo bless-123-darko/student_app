@@ -66,6 +66,8 @@ $router->get('/seller/wallet',               'SellerController@wallet',        [
 $router->get('/admin/dashboard',             'AdminController@dashboard',       ['AuthMiddleware']);
 $router->get('/admin/approvals',             'AdminController@approvals',       ['AuthMiddleware']);
 $router->get('/admin/users',                 'AdminController@users',           ['AuthMiddleware']);
+$router->get('/admin/messages',              'AdminController@messages',        ['AuthMiddleware']);
+$router->post('/admin/messages/broadcast',   'AdminController@broadcastToSellers', ['AuthMiddleware', 'CsrfMiddleware']);
 $router->get('/admin/sellers/pending',       'AdminController@pendingSellers',  ['AuthMiddleware']);
 $router->post('/admin/sellers/{id}/verify',  'AdminController@verifySeller',    ['AuthMiddleware','CsrfMiddleware']);
 $router->post('/admin/users/{id}/toggle',    'AdminController@toggleUser',      ['AuthMiddleware','CsrfMiddleware']);

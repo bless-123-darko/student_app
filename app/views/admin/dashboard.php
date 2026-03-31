@@ -78,6 +78,7 @@
                     </thead>
                     <tbody>
                         <?php foreach ($pendingSellers as $seller): ?>
+                        <?php $hasDocument = !empty($seller['student_id_document']); ?>
                         <tr id="seller-row-<?= $seller['id'] ?>">
                             <td class="ps-4 py-3">
                                 <div class="d-flex align-items-center gap-2">
@@ -103,7 +104,8 @@
                             <td class="py-3">
                                 <div class="d-flex gap-2">
                                     <button class="btn btn-success btn-sm rounded-3 fw-semibold"
-                                            onclick="quickApprove(<?= $seller['id'] ?>, 'approve', 'seller', this)">
+                                            onclick="quickApprove(<?= $seller['id'] ?>, 'approve', 'seller', this)"
+                                            <?= $hasDocument ? '' : 'disabled title="Student ID document is required before approval."' ?>>
                                         <i class="bi bi-check me-1"></i>Approve
                                     </button>
                                     <button class="btn btn-outline-danger btn-sm rounded-3"
@@ -281,10 +283,10 @@ function quickApprove(id, action, type, btn) {
             }
             showToast(`${type.charAt(0).toUpperCase() + type.slice(1)} ${action}d successfully!`, 'success');
         }
-    }).catch(() => {
+    }).catch((error) => {
         btn.disabled = false;
         btn.innerHTML = action === 'approve' ? '<i class="bi bi-check me-1"></i>Approve' : '<i class="bi bi-x me-1"></i>Reject';
-        showToast('Something went wrong. Please try again.', 'error');
+        showToast(error.response?.data?.error || 'Something went wrong. Please try again.', 'error');
     });
 }
 </script>

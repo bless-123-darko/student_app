@@ -19,6 +19,7 @@
 <?php else: ?>
 <div class="row g-4">
     <?php foreach ($sellers as $seller): ?>
+    <?php $hasDocument = !empty($seller['student_id_document']); ?>
     <div class="col-lg-6" id="seller-card-<?= $seller['id'] ?>">
         <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
             <div class="d-flex align-items-start gap-3 mb-4">
@@ -49,7 +50,8 @@
 
             <div class="d-flex gap-2">
                 <button class="btn btn-success fw-bold flex-fill rounded-3"
-                        onclick="verifySeller(<?= $seller['id'] ?>, 'approve', this)">
+                        onclick="verifySeller(<?= $seller['id'] ?>, 'approve', this)"
+                        <?= $hasDocument ? '' : 'disabled title="Student ID document is required before approval."' ?>>
                     <i class="bi bi-check-lg me-1"></i>Approve
                 </button>
                 <button class="btn btn-outline-danger fw-semibold rounded-3 px-4"
@@ -81,10 +83,10 @@ function verifySeller(id, action, btn) {
                 showToast(`Seller ${action}d!`, action === 'approve' ? 'success' : 'warning');
             }
         })
-        .catch(() => {
+        .catch((error) => {
             btn.disabled = false;
             btn.innerHTML = action === 'approve' ? '<i class="bi bi-check-lg me-1"></i>Approve' : '<i class="bi bi-x-lg me-1"></i>Reject';
-            showToast('Error. Please try again.', 'error');
+            showToast(error.response?.data?.error || 'Error. Please try again.', 'error');
         });
 }
 </script>

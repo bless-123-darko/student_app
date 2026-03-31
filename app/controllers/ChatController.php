@@ -58,15 +58,27 @@ class ChatController extends Controller
         $this->requireAuth();
         $user       = $this->auth();
         $receiverId = (int) $this->post('receiver_id', 0);
-        $message    = Helper::sanitize($this->post('message', ''));
+        $message    = trim(Helper::sanitize($this->post('message', '')));
 
-        if (!$receiverId || empty($message)) {
+        if (!$receiverId || $message === '') {
             $this->json(['error' => 'Receiver and message are required.'], 422);
+            return;
+        }
+
+        if (strlen($message) > 2000) {
+            $this->json(['error' => 'Message is too long.'], 422);
+            return;
+        }
+
+        if ($receiverId === (int) $user['id']) {
+            $this->json(['error' => 'You cannot send a message to yourself.'], 422);
+            return;
         }
 
         $receiver = $this->userModel->find($receiverId);
         if (!$receiver) {
             $this->json(['error' => 'Recipient not found.'], 404);
+            return;
         }
 
         $id = $this->chatModel->create([
@@ -82,6 +94,7 @@ class ChatController extends Controller
         );
 
         $this->json(['success' => true, 'message' => $chat]);
+        return;
     }
 
     public function poll(array $params): void
@@ -95,5 +108,6 @@ class ChatController extends Controller
         $this->chatModel->markRead($otherId, $user['id']);
 
         $this->json(['messages' => $messages]);
+        return;
     }
 }

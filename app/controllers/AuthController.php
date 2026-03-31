@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Helpers\Database;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Helpers\Helper;
@@ -26,9 +27,13 @@ class AuthController extends Controller
 
     public function login(): void
     {
-        $email    = trim($this->post('email', ''));
+        $email    = strtolower(trim($this->post('email', '')));
         $password = $this->post('password', '');
-        $ip       = $_SERVER['REMOTE_ADDR'];
+        $ip       = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+
+        $this->rememberOldInput([
+            'email' => $email,
+        ]);
 
         $config   = require BASE_PATH . '/config/app.php';
         $maxAttempts = $config['rate_limit']['login_attempts'];
@@ -62,6 +67,7 @@ class AuthController extends Controller
         }
 
         $this->userModel->clearLoginAttempts($ip, $email);
+        $this->clearOldInput();
 
         if (session_status() === PHP_SESSION_NONE) session_start();
         session_regenerate_id(true);
@@ -72,6 +78,8 @@ class AuthController extends Controller
             'name'                => $user['name'],
             'email'               => $user['email'],
             'role'                => $user['role'],
+            'university_id'       => $user['university_id'] ?? null,
+            'phone'               => $user['phone'] ?? null,
             'verification_status' => $user['verification_status'],
             'avatar'              => $user['avatar'],
         ];
@@ -86,7 +94,7 @@ class AuthController extends Controller
     {
         if ($this->isLoggedIn()) $this->redirect(Helper::baseUrl('dashboard'));
 
-        $universities = \App\Helpers\Database::getInstance()->query("SELECT id, name FROM universities WHERE is_active = 1 ORDER BY name")->fetchAll();
+        $universities = $this->getUniversities();
         $this->view('auth.register', [
             'title'        => 'Register',
             'csrf'         => Helper::generateCsrfToken(),
@@ -97,14 +105,22 @@ class AuthController extends Controller
     public function register(): void
     {
         $data = [
-            'name'           => trim($this->post('name', '')),
-            'email'          => trim($this->post('email', '')),
+            'name'           => trim((string) $this->post('name', '')),
+            'email'          => strtolower(trim((string) $this->post('email', ''))),
             'password'       => $this->post('password', ''),
             'password_conf'  => $this->post('password_confirmation', ''),
             'role'           => $this->post('role', 'buyer'),
-            'university_id'  => $this->post('university_id') ?: null,
-            'phone'          => trim($this->post('phone', '')),
+            'university_id'  => (int) ($this->post('university_id', 0) ?: 0),
+            'phone'          => trim((string) $this->post('phone', '')),
         ];
+
+        $this->rememberOldInput([
+            'name'          => $data['name'],
+            'email'         => $data['email'],
+            'role'          => $data['role'],
+            'university_id' => $data['university_id'],
+            'phone'         => $data['phone'],
+        ]);
 
         $errors = $this->validate($data, [
             'name'     => 'required|min:2|max:150',
@@ -119,6 +135,23 @@ class AuthController extends Controller
 
         if (!in_array($data['role'], ['seller', 'buyer'])) {
             $data['role'] = 'buyer';
+        }
+
+        if ($data['university_id'] <= 0) {
+            $errors['university_id'] = 'Please select your university.';
+        }
+
+        $university = $this->findUniversity($data['university_id']);
+        if ($data['university_id'] > 0 && !$university) {
+            $errors['university_id'] = 'Selected university is not available.';
+        }
+
+        if (!isset($errors['email']) && $university && !$this->emailMatchesUniversity($data['email'], $university['domain'])) {
+            $errors['email'] = "Use your {$university['domain']} email address for the selected university.";
+        }
+
+        if ($data['role'] === 'seller' && empty($_FILES['student_id_document']['name'])) {
+            $errors['student_id_document'] = 'Student ID document is required for seller registration.';
         }
 
         if ($this->userModel->findByEmail($data['email'])) {
@@ -143,13 +176,16 @@ class AuthController extends Controller
         // Handle student ID upload for sellers
         if ($data['role'] === 'seller' && isset($_FILES['student_id_document'])) {
             $file = Helper::uploadFile($_FILES['student_id_document'], 'doc');
-            if ($file) {
-                $insertData['student_id_document'] = $file;
+            if (!$file) {
+                $this->setFlash('error', 'Student ID upload failed. Use a PDF or image file under 5MB.');
+                $this->redirect(Helper::baseUrl('register'));
             }
+            $insertData['student_id_document'] = $file;
         }
 
         $userId = $this->userModel->createUser($insertData);
         $this->walletModel->ensureExists($userId);
+        $this->clearOldInput();
 
         $message = $data['role'] === 'seller'
             ? 'Registration successful! Please wait for admin verification before you can sell.'
@@ -175,5 +211,45 @@ class AuthController extends Controller
             'seller' => Helper::baseUrl('seller/dashboard'),
             default  => Helper::baseUrl('buyer/dashboard'),
         };
+    }
+
+    private function getUniversities(): array
+    {
+        return Database::getInstance()
+            ->query("SELECT id, name, domain FROM universities WHERE is_active = 1 ORDER BY name")
+            ->fetchAll();
+    }
+
+    private function findUniversity(int $universityId): array|false
+    {
+        if ($universityId <= 0) {
+            return false;
+        }
+
+        $stmt = Database::getInstance()->prepare(
+            "SELECT id, name, domain FROM universities WHERE id = ? AND is_active = 1 LIMIT 1"
+        );
+        $stmt->execute([$universityId]);
+        return $stmt->fetch();
+    }
+
+    private function emailMatchesUniversity(string $email, string $domain): bool
+    {
+        $email  = strtolower($email);
+        $domain = strtolower($domain);
+
+        return str_ends_with($email, '@' . $domain);
+    }
+
+    private function rememberOldInput(array $input): void
+    {
+        if (session_status() === PHP_SESSION_NONE) session_start();
+        $_SESSION['auth_old'] = $input;
+    }
+
+    private function clearOldInput(): void
+    {
+        if (session_status() === PHP_SESSION_NONE) session_start();
+        unset($_SESSION['auth_old']);
     }
 }

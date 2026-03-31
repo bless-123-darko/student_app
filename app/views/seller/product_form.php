@@ -9,7 +9,7 @@
 
     <div class="card border-0 shadow-sm rounded-4 p-5">
         <form method="POST"
-              action="<?= $product ? Helper::baseUrl('seller/products/' . $product['id'] . '/update') : Helper::baseUrl('seller/products/store') ?>"
+              action="<?= !empty($product['id']) ? Helper::baseUrl('seller/products/' . $product['id'] . '/update') : Helper::baseUrl('seller/products/store') ?>"
               enctype="multipart/form-data">
             <input type="hidden" name="_token" value="<?= $csrf ?>">
 
@@ -75,14 +75,14 @@
 
                 <div class="col-12">
                     <label class="form-label fw-semibold text-muted small">
-                        <?= $product ? 'ADD MORE IMAGES' : 'PRODUCT IMAGES' ?>
+                        <?= !empty($product['id']) ? 'ADD MORE IMAGES' : 'PRODUCT IMAGES' ?>
                     </label>
                     <input type="file" name="images[]" class="form-control rounded-3"
                            multiple accept=".jpg,.jpeg,.png,.webp">
                     <div class="form-text">Upload up to 5 images. First image is the main display.</div>
                 </div>
 
-                <?php if ($product): ?>
+                <?php if (!empty($product['id'])): ?>
                 <div class="col-12">
                     <label class="form-label fw-semibold text-muted small">STATUS</label>
                     <select name="is_active" class="form-select rounded-3" style="width:auto;">
@@ -94,7 +94,7 @@
 
                 <div class="col-12 d-flex gap-3 pt-2">
                     <button type="submit" class="btn btn-primary fw-bold px-5 rounded-3">
-                        <i class="bi bi-check-circle me-2"></i><?= $product ? 'Update Product' : 'Add Product' ?>
+                        <i class="bi bi-check-circle me-2"></i><?= !empty($product['id']) ? 'Update Product' : 'Add Product' ?>
                     </button>
                     <a href="<?= Helper::baseUrl('seller/products') ?>" class="btn btn-outline-secondary rounded-3">Cancel</a>
                 </div>

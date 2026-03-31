@@ -32,6 +32,7 @@
         <?php else: ?>
         <div class="row g-4">
             <?php foreach ($pendingSellers as $seller): ?>
+            <?php $hasDocument = !empty($seller['student_id_document']); ?>
             <div class="col-lg-6" id="seller-card-<?= $seller['id'] ?>">
                 <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
                     <div class="card-body p-4">
@@ -64,7 +65,8 @@
 
                         <div class="d-flex gap-2">
                             <button class="btn btn-success fw-bold flex-fill rounded-3"
-                                    onclick="approveSeller(<?= $seller['id'] ?>, 'approve')">
+                                    onclick="approveSeller(<?= $seller['id'] ?>, 'approve')"
+                                    <?= $hasDocument ? '' : 'disabled title="Student ID document is required before approval."' ?>>
                                 <i class="bi bi-check-lg me-1"></i>Approve Seller
                             </button>
                             <button class="btn btn-outline-danger fw-semibold rounded-3 px-4"
@@ -172,9 +174,9 @@ function approveSeller(id, action) {
                 showToast(`Seller ${action}d successfully!`, action === 'approve' ? 'success' : 'warning');
             }
         })
-        .catch(() => {
+        .catch((error) => {
             btns.forEach(b => { b.disabled = false; });
-            showToast('Error. Please try again.', 'error');
+            showToast(error.response?.data?.error || 'Error. Please try again.', 'error');
         });
 }
 
@@ -199,9 +201,9 @@ function approveBusiness(id, action) {
                 showToast(`Business ${action}d successfully!`, action === 'approve' ? 'success' : 'warning');
             }
         })
-        .catch(() => {
+        .catch((error) => {
             btns.forEach(b => { b.disabled = false; });
-            showToast('Error. Please try again.', 'error');
+            showToast(error.response?.data?.error || 'Error. Please try again.', 'error');
         });
 }
 </script>

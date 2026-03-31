@@ -140,6 +140,10 @@ abstract class Controller
     protected function requireAuth(): void
     {
         if (!$this->isLoggedIn()) {
+            if (session_status() === PHP_SESSION_NONE) session_start();
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && !empty($_SERVER['REQUEST_URI'])) {
+                $_SESSION['intended'] = $_SERVER['REQUEST_URI'];
+            }
             $this->setFlash('error', 'Please log in to continue.');
             $this->redirect(Helper::baseUrl('login'));
         }

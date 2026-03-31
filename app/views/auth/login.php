@@ -1,4 +1,10 @@
-<?php use App\Helpers\Helper; ?>
+<?php
+use App\Helpers\Helper;
+
+if (session_status() === PHP_SESSION_NONE) session_start();
+$old = $_SESSION['auth_old'] ?? [];
+unset($_SESSION['auth_old']);
+?>
 <div class="min-vh-100 d-flex align-items-center py-5" style="background:linear-gradient(135deg,#f0f4ff,#e8f4fd);">
     <div class="container">
         <div class="row justify-content-center">
@@ -20,7 +26,7 @@
                                 <span class="input-group-text bg-light border-end-0"><i class="bi bi-envelope text-muted"></i></span>
                                 <input type="email" name="email" class="form-control border-start-0 ps-0"
                                        placeholder="you@university.edu.ng"
-                                       value="<?= htmlspecialchars($_POST['email'] ?? '') ?>"
+                                       value="<?= htmlspecialchars($old['email'] ?? '') ?>"
                                        required autofocus>
                             </div>
                         </div>

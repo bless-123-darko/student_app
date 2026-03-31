@@ -53,9 +53,13 @@ class SellerController extends Controller
             $this->redirect(Helper::baseUrl('seller/dashboard'));
         }
 
+        $business = isset($_SESSION['business_old']) ? $_SESSION['business_old'] : [];
+        unset($_SESSION['business_old']);
+
         $this->view('seller.business_form', [
-            'title' => 'Create Business',
-            'csrf'  => Helper::generateCsrfToken(),
+            'title'    => 'Create Business',
+            'business' => $business,
+            'csrf'     => Helper::generateCsrfToken(),
         ]);
     }
 
@@ -116,7 +120,10 @@ class SellerController extends Controller
         $user     = $this->auth();
         $business = $this->businessModel->getByUser($user['id']);
 
-        if (!$business) $this->json(['error' => 'Business not found.'], 404);
+        if (!$business) {
+            $this->setFlash('error', 'Business not found.');
+            $this->redirect(Helper::baseUrl('seller/dashboard'));
+        }
 
         $data = [
             'business_name' => Helper::sanitize($this->post('business_name', '')),
@@ -127,6 +134,10 @@ class SellerController extends Controller
         if (!empty($_FILES['logo']['name'])) {
             $logo = Helper::uploadFile($_FILES['logo'], 'image');
             if ($logo) $data['logo'] = $logo;
+        }
+        if (!empty($_FILES['banner']['name'])) {
+            $banner = Helper::uploadFile($_FILES['banner'], 'image');
+            if ($banner) $data['banner'] = $banner;
         }
 
         $this->businessModel->update($business['id'], $data);

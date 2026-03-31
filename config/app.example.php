@@ -28,7 +28,7 @@ return [
         'per_page' => 12,
     ],
 
-    'google_maps_key' => 'replace-with-google-maps-key',
+    'google_maps_key' => 'YOUR_GOOGLE_MAPS_API_KEY',
 
     'stripe' => [
         'public_key'     => 'replace-with-stripe-public-key',

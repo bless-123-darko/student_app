@@ -116,6 +116,10 @@ function isActive(string $path, string $current): string {
            class="nav-link <?= isActive('admin/users', $currentUrl) ?>">
             <i class="bi bi-people"></i> Users
         </a>
+        <a href="<?= \App\Helpers\Helper::baseUrl('admin/messages') ?>"
+           class="nav-link <?= isActive('admin/messages', $currentUrl) ?>">
+            <i class="bi bi-chat-dots"></i> Message Sellers
+        </a>
         <a href="<?= \App\Helpers\Helper::baseUrl('admin/orders') ?>"
            class="nav-link <?= isActive('admin/orders', $currentUrl) ?>">
             <i class="bi bi-bag"></i> Orders

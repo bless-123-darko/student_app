@@ -51,7 +51,8 @@ class OrderController extends Controller
         foreach ($cart as $productId => $item) {
             $product = $this->productModel->getWithBusiness($productId);
             if (!$product || $product['stock'] < $item['quantity']) {
-                $this->setFlash('error', "'{$product['title']}' is no longer available in the requested quantity.");
+                $name = $product ? $product['title'] : 'A product';
+                $this->setFlash('error', "'" . htmlspecialchars($name) . "' is no longer available in the requested quantity.");
                 $this->redirect(Helper::baseUrl('cart'));
             }
             if ($sellerId && $sellerId !== $product['seller_id']) {
@@ -79,7 +80,10 @@ class OrderController extends Controller
         if (session_status() === PHP_SESSION_NONE) session_start();
 
         $cart = $_SESSION['cart'] ?? [];
-        if (empty($cart)) $this->json(['error' => 'Cart is empty.'], 400);
+        if (empty($cart)) {
+            $this->json(['error' => 'Cart is empty.'], 400);
+            return;
+        }
 
         $user            = $this->auth();
         $deliveryOption  = $this->post('delivery_option', 'seller');
@@ -87,6 +91,10 @@ class OrderController extends Controller
         $deliveryLat     = (float) $this->post('delivery_lat', 0);
         $deliveryLng     = (float) $this->post('delivery_lng', 0);
         $notes           = Helper::sanitize((string) $this->post('notes', ''));
+
+        if (!in_array($deliveryOption, ['seller', 'app'], true)) {
+            $deliveryOption = 'seller';
+        }
 
         $items    = [];
         $total    = 0;
@@ -97,7 +105,11 @@ class OrderController extends Controller
             foreach ($cart as $productId => $item) {
                 $product = $this->productModel->getWithBusiness($productId);
                 if (!$product || $product['stock'] < $item['quantity']) {
-                    throw new \Exception("Product '{$product['title']}' is out of stock.");
+                    $name = $product ? $product['title'] : 'Product';
+                    throw new \Exception("'" . $name . "' is out of stock or unavailable.");
+                }
+                if ($sellerId !== null && (int) $product['seller_id'] !== (int) $sellerId) {
+                    throw new \Exception('Cart must contain items from one seller only.');
                 }
                 $sellerId    = $product['seller_id'];
                 $subtotal    = $product['price'] * $item['quantity'];
@@ -255,10 +267,12 @@ class OrderController extends Controller
 
         if (!$order || $order['buyer_id'] !== $user['id'] || $order['status'] !== 'paid') {
             $this->json(['error' => 'Cannot confirm this order.'], 400);
+            return;
         }
 
         $success = $this->escrow->release($order['id'], $user['id']);
         $this->json(['success' => $success, 'message' => $success ? 'Delivery confirmed. Funds released to seller.' : 'Failed.']);
+        return;
     }
 
     public function raiseDispute(array $params): void
@@ -267,17 +281,20 @@ class OrderController extends Controller
         $user  = $this->auth();
         $order = $this->orderModel->find((int) $params['id']);
 
-        if (!$order || $order['buyer_id'] !== $user['id'] || !in_array($order['status'], ['paid', 'in_progress'])) {
+        if (!$order || $order['buyer_id'] !== $user['id'] || !in_array($order['status'], ['paid', 'in_progress'], true)) {
             $this->json(['error' => 'Cannot raise dispute on this order.'], 400);
+            return;
         }
 
         if ($this->disputeModel->findBy('order_id', $order['id'])) {
             $this->json(['error' => 'Dispute already exists for this order.'], 400);
+            return;
         }
 
         $reason = Helper::sanitize($this->post('reason', ''));
-        if (empty($reason)) {
-            $this->json(['error' => 'Please provide a reason.'], 422);
+        if (strlen($reason) < 10) {
+            $this->json(['error' => 'Please provide a reason (at least 10 characters).'], 422);
+            return;
         }
 
         $evidenceFiles = [];
@@ -335,15 +352,29 @@ class OrderController extends Controller
 
         if (!$order || $order['seller_id'] !== $user['id']) {
             $this->json(['error' => 'Unauthorized.'], 403);
+            return;
         }
 
         $allowed = ['in_progress', 'delivered'];
-        if (!in_array($status, $allowed)) {
+        if (!in_array($status, $allowed, true)) {
             $this->json(['error' => 'Invalid status.'], 422);
+            return;
+        }
+
+        // Enforce status flow: paid -> in_progress -> delivered
+        $current = $order['status'];
+        if ($status === 'in_progress' && $current !== 'paid') {
+            $this->json(['error' => 'Order must be paid before marking in progress.'], 422);
+            return;
+        }
+        if ($status === 'delivered' && $current !== 'in_progress') {
+            $this->json(['error' => 'Order must be in progress before marking delivered.'], 422);
+            return;
         }
 
         $this->orderModel->updateStatus($order['id'], $status);
         $this->json(['success' => true]);
+        return;
     }
 
     public function leaveReview(array $params): void
@@ -357,14 +388,23 @@ class OrderController extends Controller
 
         if (!$order || $order['buyer_id'] !== $user['id'] || $order['status'] !== 'delivered') {
             $this->json(['error' => 'Cannot review this order.'], 400);
+            return;
         }
 
         if ($rating < 1 || $rating > 5) {
             $this->json(['error' => 'Rating must be between 1 and 5.'], 422);
+            return;
+        }
+
+        $orderItemIds = array_column($this->orderModel->getItems($order['id']), 'product_id');
+        if (!in_array($productId, $orderItemIds, true)) {
+            $this->json(['error' => 'Product is not part of this order.'], 400);
+            return;
         }
 
         if ($this->reviewModel->hasReviewed($user['id'], $order['id'], $productId)) {
             $this->json(['error' => 'Already reviewed.'], 400);
+            return;
         }
 
         $this->reviewModel->create([
@@ -376,5 +416,6 @@ class OrderController extends Controller
         ]);
 
         $this->json(['success' => true, 'message' => 'Review submitted!']);
+        return;
     }
 }

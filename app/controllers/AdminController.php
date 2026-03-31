@@ -8,6 +8,7 @@ use App\Models\Business;
 use App\Models\Order;
 use App\Models\Dispute;
 use App\Models\Notification;
+use App\Models\Chat;
 use App\Services\EscrowService;
 use App\Helpers\Helper;
 use App\Helpers\Database;
@@ -19,6 +20,7 @@ class AdminController extends Controller
     private Order         $orderModel;
     private Dispute       $disputeModel;
     private Notification  $notifModel;
+    private Chat          $chatModel;
     private EscrowService $escrow;
 
     public function __construct()
@@ -28,6 +30,7 @@ class AdminController extends Controller
         $this->orderModel    = new Order();
         $this->disputeModel  = new Dispute();
         $this->notifModel    = new Notification();
+        $this->chatModel     = new Chat();
         $this->escrow        = new EscrowService();
     }
 
@@ -105,6 +108,53 @@ class AdminController extends Controller
         ], 'admin');
     }
 
+    /** Message sellers: broadcast and individual links. */
+    public function messages(): void
+    {
+        $this->requireRole('admin');
+        $sellers = $this->userModel->getAllSellers();
+        $this->view('admin.messages', [
+            'title'   => 'Message Sellers',
+            'sellers' => $sellers,
+            'csrf'    => Helper::generateCsrfToken(),
+        ], 'admin');
+    }
+
+    /** POST: send one chat message to every seller (admin broadcast). */
+    public function broadcastToSellers(): void
+    {
+        $this->requireRole('admin');
+        $user    = $this->auth();
+        $message = trim(Helper::sanitize($this->post('message', '')));
+
+        if ($message === '') {
+            $this->json(['error' => 'Message is required.'], 422);
+            return;
+        }
+        if (strlen($message) > 2000) {
+            $this->json(['error' => 'Message is too long.'], 422);
+            return;
+        }
+
+        $sellers = $this->userModel->getAllSellers();
+        $count   = 0;
+        foreach ($sellers as $seller) {
+            if ((int) $seller['id'] === (int) $user['id']) {
+                continue;
+            }
+            $this->chatModel->create([
+                'sender_id'   => $user['id'],
+                'receiver_id' => $seller['id'],
+                'message'     => $message,
+                'order_id'    => null,
+            ]);
+            $count++;
+        }
+
+        $this->json(['success' => true, 'message' => "Message sent to {$count} seller(s).", 'count' => $count]);
+        return;
+    }
+
     public function verifySeller(array $params): void
     {
         $this->requireRole('admin');
@@ -113,6 +163,15 @@ class AdminController extends Controller
 
         if (!in_array($action, ['approve', 'reject'])) {
             $this->json(['error' => 'Invalid action.'], 422);
+        }
+
+        $user = $this->userModel->find($userId);
+        if (!$user || $user['role'] !== 'seller') {
+            $this->json(['error' => 'Seller account not found.'], 404);
+        }
+
+        if ($action === 'approve' && empty($user['student_id_document'])) {
+            $this->json(['error' => 'Cannot approve a seller without a student ID document.'], 422);
         }
 
         $status = $action === 'approve' ? 'approved' : 'rejected';

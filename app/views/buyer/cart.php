@@ -123,23 +123,30 @@ function updateCart(productId, qty) {
         _token:     document.getElementById('csrfToken').value
     }).then(res => {
         if (res.data.success) {
-            document.getElementById('cart-badge').textContent = res.data.cart_count;
+            const badge = document.getElementById('cart-badge');
+            if (badge) badge.textContent = res.data.cart_count;
             document.getElementById('cartTotal').textContent = res.data.total;
             document.getElementById('cartTotalDisplay').textContent = res.data.total;
             if (qty <= 0) location.reload();
+        } else {
+            showToast(res.data.message || 'Update failed.', 'error');
+            location.reload();
         }
+    }).catch(function(err) {
+        showToast(err.response?.data?.message || 'Could not update cart.', 'error');
+        location.reload();
     });
 }
 function removeFromCart(productId) {
     axios.post('<?= Helper::baseUrl('cart/remove') ?>', {
         product_id: productId,
         _token:     document.getElementById('csrfToken').value
-    }).then(() => location.reload());
+    }).then(() => location.reload()).catch(function() { location.reload(); });
 }
 function clearCart() {
     if (!confirm('Clear all items from cart?')) return;
     axios.post('<?= Helper::baseUrl('cart/clear') ?>', {
         _token: document.getElementById('csrfToken').value
-    }).then(() => location.reload());
+    }).then(() => location.reload()).catch(function() { location.reload(); });
 }
 </script>

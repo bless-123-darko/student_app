@@ -36,13 +36,32 @@ class CartController extends Controller
         $productId = (int) $this->post('product_id', 0);
         $qty       = max(1, (int) $this->post('quantity', 1));
 
-        $product = $this->productModel->find($productId);
-        if (!$product || !$product['is_active'] || $product['stock'] < $qty) {
-            $this->json(['success' => false, 'message' => 'Product unavailable or insufficient stock.']);
+        $product = $this->productModel->getWithBusiness($productId);
+        if (!$product || !$product['is_active']) {
+            $this->json(['success' => false, 'message' => 'Product unavailable.']);
+            return;
+        }
+        if ($product['stock'] < $qty) {
+            $this->json(['success' => false, 'message' => 'Insufficient stock.']);
+            return;
         }
 
+        // Single-seller cart: only one seller per cart (matches checkout rule)
+        if (!empty($_SESSION['cart'])) {
+            $existingProductId = (int) array_key_first($_SESSION['cart']);
+            $existing = $this->productModel->getWithBusiness($existingProductId);
+            if ($existing && (int) $existing['seller_id'] !== (int) $product['seller_id']) {
+                $this->json(['success' => false, 'message' => 'You can only have items from one seller. Clear your cart or complete checkout first.']);
+                return;
+            }
+        }
+
+        $qty = min($qty, (int) $product['stock']);
         if (isset($_SESSION['cart'][$productId])) {
-            $_SESSION['cart'][$productId]['quantity'] += $qty;
+            $_SESSION['cart'][$productId]['quantity'] = min(
+                $_SESSION['cart'][$productId]['quantity'] + $qty,
+                (int) $product['stock']
+            );
         } else {
             $_SESSION['cart'][$productId] = ['product_id' => $productId, 'quantity' => $qty];
         }
@@ -60,11 +79,16 @@ class CartController extends Controller
         if ($qty <= 0) {
             unset($_SESSION['cart'][$productId]);
         } else {
-            $product = $this->productModel->find($productId);
-            if (!$product || $product['stock'] < $qty) {
-                $this->json(['success' => false, 'message' => 'Insufficient stock.']);
+            if (!isset($_SESSION['cart'][$productId])) {
+                $this->json(['success' => false, 'message' => 'Item not in cart.']);
+                return;
             }
-            $_SESSION['cart'][$productId]['quantity'] = $qty;
+            $product = $this->productModel->find($productId);
+            if (!$product || !$product['is_active'] || $product['stock'] < $qty) {
+                $this->json(['success' => false, 'message' => 'Insufficient stock.']);
+                return;
+            }
+            $_SESSION['cart'][$productId]['quantity'] = min($qty, (int) $product['stock']);
         }
 
         $cartItems = $this->getCartWithDetails();
@@ -91,6 +115,7 @@ class CartController extends Controller
 
     public function clear(): void
     {
+        $this->requireAuth();
         $_SESSION['cart'] = [];
         $this->json(['success' => true]);
     }
